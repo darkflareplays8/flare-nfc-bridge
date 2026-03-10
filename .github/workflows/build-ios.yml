@@ -1,9 +1,5 @@
 name: Build iOS App
 
-# Builds an unsigned .app + packages it as an IPA ready for sideloading
-# via AltStore, Sideloadly, or any other free sideloader.
-# No Apple Developer account or certificate required.
-
 on:
   push:
     branches: [main]
@@ -16,18 +12,16 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-14   # Xcode 15 + Apple Silicon
+    runs-on: macos-14
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_15.4.app
-
-      # ── Generate Xcode project with xcodegen ─────────────────────────────
-      # No signing secrets needed — we build CODE_SIGNING_ALLOWED=NO
-      # and package the .app into an IPA manually.
+      - name: Select latest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
 
       - name: Install xcodegen
         run: brew install xcodegen
@@ -40,6 +34,7 @@ jobs:
           options:
             deploymentTarget:
               iOS: "16.0"
+            xcodeVersion: "15"
           settings:
             base:
               PRODUCT_BUNDLE_IDENTIFIER: com.nfcbridge.app
@@ -66,36 +61,45 @@ jobs:
 
           xcodegen generate --spec project.yml
 
-      # ── Build unsigned .app ───────────────────────────────────────────────
+          sed -i '' 's/objectVersion = [0-9]*/objectVersion = 56/' \
+            NFCBridge.xcodeproj/project.pbxproj || true
 
-      - name: Build (unsigned, simulator-excluded)
+      - name: Build (unsigned)
         working-directory: ios-app
         run: |
+          set -o pipefail
+          DERIVED="$RUNNER_TEMP/DerivedData"
           xcodebuild build \
             -project NFCBridge.xcodeproj \
             -scheme NFCBridge \
             -configuration Release \
             -destination "generic/platform=iOS" \
-            -derivedDataPath $RUNNER_TEMP/DerivedData \
+            -derivedDataPath "$DERIVED" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            | xcpretty || true   # xcpretty may not be installed; ignore
-
-      # ── Package .app → .ipa (unsigned) ───────────────────────────────────
-      # Standard IPA layout: Payload/<AppName>.app
-      # Sideloadly / AltStore will re-sign with your free Apple ID on install.
+            2>&1 | tee "$RUNNER_TEMP/build.log"
+          grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/build.log" || \
+            { echo "BUILD FAILED -- last 50 lines:"; tail -50 "$RUNNER_TEMP/build.log"; exit 1; }
 
       - name: Package unsigned IPA
         run: |
-          APP_PATH=$(find $RUNNER_TEMP/DerivedData -name "NFCBridge.app" \
-            -not -path "*/simulator/*" | head -1)
+          DERIVED="$RUNNER_TEMP/DerivedData"
+          APP_PATH=$(find "$DERIVED" -name "NFCBridge.app" \
+            -not -path "*/simulator/*" -not -path "*/intermediates/*" | head -1)
+
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: NFCBridge.app not found under $DERIVED"
+            find "$DERIVED" -name "*.app" 2>/dev/null || true
+            exit 1
+          fi
           echo "Found app at: $APP_PATH"
 
-          mkdir -p $RUNNER_TEMP/Payload
-          cp -r "$APP_PATH" $RUNNER_TEMP/Payload/NFCBridge.app
+          PAYLOAD="$RUNNER_TEMP/Payload"
+          mkdir -p "$PAYLOAD"
+          cp -r "$APP_PATH" "$PAYLOAD/NFCBridge.app"
 
-          cd $RUNNER_TEMP
+          cd "$RUNNER_TEMP"
           zip -r NFCBridge-unsigned.ipa Payload/
           echo "IPA size: $(du -sh NFCBridge-unsigned.ipa | cut -f1)"
 
@@ -105,40 +109,3 @@ jobs:
           name: NFCBridge-iOS-unsigned-${{ github.run_number }}
           path: ${{ runner.temp }}/NFCBridge-unsigned.ipa
           retention-days: 30
-
-      # ── Instructions artifact ─────────────────────────────────────────────
-
-      - name: Write sideloading instructions
-        run: |
-          cat > $RUNNER_TEMP/HOW-TO-INSTALL.txt << 'EOF'
-          NFCBridge - Sideloading Instructions
-          =====================================
-
-          This IPA is unsigned. Install it for free using one of:
-
-          OPTION A — Sideloadly (easiest, Windows/Mac)
-          1. Download from https://sideloadly.io
-          2. Connect iPhone via USB, open Sideloadly
-          3. Drag NFCBridge-unsigned.ipa into Sideloadly
-          4. Enter your Apple ID (free account works)
-          5. Click Start — it re-signs and installs automatically
-          6. On iPhone: Settings → General → VPN & Device Management
-             → trust your Apple ID
-
-          OPTION B — AltStore
-          1. Install AltStore on your PC: https://altstore.io
-          2. Install AltStore on iPhone via AltStore PC
-          3. Open AltStore on iPhone → My Apps → + → pick the IPA
-
-          NOTE: Free Apple ID signing expires every 7 days.
-          Just re-run the sideloader to renew — your data is kept.
-
-          NFC NOTE: After install, the first scan may ask for NFC
-          permission. Tap OK. NFC only works on iPhone 7 or later.
-          EOF
-
-      - name: Upload instructions
-        uses: actions/upload-artifact@v4
-        with:
-          name: HOW-TO-INSTALL
-          path: ${{ runner.temp }}/HOW-TO-INSTALL.txt
