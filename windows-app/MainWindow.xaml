@@ -9,7 +9,6 @@
         FontFamily="Segoe UI">
 
     <Window.Resources>
-        <!-- Orange→Red gradient brush -->
         <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0.5" EndPoint="1,0.5">
             <GradientStop Color="#FF6600" Offset="0"/>
             <GradientStop Color="#CC2200" Offset="1"/>
@@ -77,14 +76,14 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>  <!-- Header -->
-            <RowDefinition Height="Auto"/>  <!-- Status card -->
-            <RowDefinition Height="Auto"/>  <!-- Controls -->
-            <RowDefinition Height="*"/>     <!-- Tag list -->
-            <RowDefinition Height="110"/>   <!-- Log -->
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="110"/>
         </Grid.RowDefinitions>
 
-        <!-- ── Header ── -->
+        <!-- Header -->
         <Border Grid.Row="0" Padding="20,16" BorderThickness="0,0,0,1" BorderBrush="#1A1A25">
             <Grid>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -99,7 +98,6 @@
                     <TextBlock Text="NFC Bridge" Foreground="White" FontSize="18"
                                FontWeight="Bold" VerticalAlignment="Center"/>
                 </StackPanel>
-
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Ellipse x:Name="StatusDot" Width="8" Height="8"
                              Fill="#FF8C00" Margin="0,0,6,0" VerticalAlignment="Center"/>
@@ -109,7 +107,7 @@
             </Grid>
         </Border>
 
-        <!-- ── Status Card ── -->
+        <!-- Status Card -->
         <Border Grid.Row="1" Margin="16,16,16,0" CornerRadius="16"
                 Background="#0F0F1A" BorderThickness="1" BorderBrush="#1E1E30">
             <Grid Margin="20,18">
@@ -117,7 +115,6 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-
                 <StackPanel Grid.Column="0">
                     <TextBlock x:Name="TransportBadge" Text="● USB (usbmuxd)"
                                Foreground="#FF6600" FontSize="11" FontWeight="SemiBold"
@@ -129,24 +126,20 @@
                                Foreground="#666680" FontSize="11" Margin="0,4,0,0"
                                TextWrapping="Wrap"/>
                 </StackPanel>
-
-                <!-- NFC icon -->
-                <Border Grid.Column="1" Width="52" Height="52" CornerRadius="26"
-                        Margin="12,0,0,0">
+                <Border Grid.Column="1" Width="52" Height="52" CornerRadius="26" Margin="12,0,0,0">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                             <GradientStop Color="#2A1500" Offset="0"/>
                             <GradientStop Color="#1A0A00" Offset="1"/>
                         </LinearGradientBrush>
                     </Border.Background>
-                    <TextBlock Text="📡" FontSize="24" HorizontalAlignment="Center"
-                               VerticalAlignment="Center"/>
+                    <TextBlock Text="📡" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
             </Grid>
         </Border>
 
-        <!-- ── Controls ── -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="16,12,16,0" >
+        <!-- Controls -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="16,12,16,0">
             <Button x:Name="BtnScan" Content="▶  Scan Once"
                     Style="{StaticResource GradientButton}"
                     Click="BtnScan_Click" IsEnabled="False" Margin="0,0,8,0"/>
@@ -161,19 +154,31 @@
                     Click="BtnConnect_Click"/>
         </StackPanel>
 
-        <!-- ── Wi-Fi IP row ── -->
+        <!-- Wi-Fi IP row -->
         <Grid Grid.Row="2" Margin="16,52,16,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <TextBox x:Name="TxtWifiIp" PlaceholderText="iPhone IP (Wi-Fi fallback)"
-                     Background="#0F0F1A" Foreground="White" BorderBrush="#1E1E30"
-                     CaretBrush="White" Padding="10,6" FontSize="12"
-                     VerticalContentAlignment="Center"/>
+            <Grid>
+                <TextBox x:Name="TxtWifiIp"
+                         Background="#0F0F1A" Foreground="White" BorderBrush="#1E1E30"
+                         CaretBrush="White" Padding="10,6" FontSize="12"
+                         VerticalContentAlignment="Center"/>
+                <TextBlock IsHitTestVisible="False" Text="iPhone IP (Wi-Fi fallback)"
+                           Foreground="#444460" FontSize="12" Padding="12,7"
+                           VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=TxtWifiIp}" Value="">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
         </Grid>
 
-        <!-- ── Tag list ── -->
+        <!-- Tag list -->
         <Border Grid.Row="3" Margin="16,12,16,0" CornerRadius="12"
                 Background="#0A0A12" BorderThickness="1" BorderBrush="#13131F">
             <Grid>
@@ -181,11 +186,9 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-
                 <TextBlock Grid.Row="0" Text="Tag History"
                            Foreground="#444460" FontSize="11" FontWeight="SemiBold"
                            Margin="14,10,0,8"/>
-
                 <ListView x:Name="TagList" Grid.Row="1"
                           Background="Transparent" BorderThickness="0"
                           Foreground="White" FontSize="13"
@@ -229,8 +232,6 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
-
-                <!-- Empty state -->
                 <TextBlock x:Name="EmptyState" Grid.Row="1"
                            Text="No tags scanned yet&#x0a;Connect iPhone and press Scan"
                            Foreground="#222235" FontSize="13" TextAlignment="Center"
@@ -239,7 +240,7 @@
             </Grid>
         </Border>
 
-        <!-- ── Log footer ── -->
+        <!-- Log footer -->
         <Border Grid.Row="4" BorderThickness="0,1,0,0" BorderBrush="#12121F">
             <ScrollViewer x:Name="LogScroller" VerticalScrollBarVisibility="Auto">
                 <TextBlock x:Name="LogBox"
